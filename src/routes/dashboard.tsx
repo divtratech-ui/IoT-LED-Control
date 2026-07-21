@@ -1,0 +1,215 @@
+import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { store, type LogEntry } from "@/lib/iot-store";
+import { Settings, Power, PowerOff, Lightbulb, Wifi, LogOut, Activity } from "lucide-react";
+
+export const Route = createFileRoute("/dashboard")({
+  head: () => ({
+    meta: [
+      { title: "Dashboard — LED Control" },
+      { name: "description", content: "Control your smart light and view activity." },
+    ],
+  }),
+  component: Dashboard,
+});
+
+function Dashboard() {
+  const navigate = useNavigate();
+  const [ready, setReady] = useState(false);
+  const [led, setLed] = useState(false);
+  const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [connected, setConnected] = useState(false);
+
+  useEffect(() => {
+    if (!store.isAuthed()) {
+      navigate({ to: "/" });
+      return;
+    }
+    setLed(store.getLed());
+    setLogs(store.getLogs());
+    setReady(true);
+    // fake MQTT connect
+    const t = setTimeout(() => setConnected(true), 600);
+    return () => clearTimeout(t);
+  }, [navigate]);
+
+  function toggle(action: "on" | "off") {
+    const next = action === "on";
+    if (next === led) return;
+    store.setLed(next);
+    store.addLog(action, "manual");
+    setLed(next);
+    setLogs(store.getLogs());
+  }
+
+  function signOut() {
+    store.setAuthed(false);
+    navigate({ to: "/" });
+  }
+
+  if (!ready) return <div className="bg-aurora min-h-screen" />;
+
+  return (
+    <main className="bg-aurora relative min-h-screen px-4 py-8 overflow-hidden text-black">
+      <div className="relative mx-auto max-w-4xl space-y-6">
+        {/* Header */}
+        <header className="flex items-center justify-between">
+          <div className="flex items-center gap-3">
+            <div className="glass flex h-10 w-10 items-center justify-center rounded-xl">
+              <Lightbulb className="h-5 w-5 text-black" />
+            </div>
+            <div>
+              <h1 className="text-xl font-semibold tracking-tight text-black">LED Control</h1>
+            </div>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              onClick={signOut}
+              className="glass flex items-center gap-2 rounded-xl px-3 py-2 text-sm text-black hover:bg-black/5 transition"
+              aria-label="Sign out"
+            >
+              <LogOut className="h-4 w-4 text-black" />
+              <span className="hidden sm:inline">Sign out</span>
+            </button>
+            <Link
+              to="/settings"
+              className="glass flex h-10 w-10 items-center justify-center rounded-xl hover:bg-black/5 transition text-black"
+              aria-label="Settings"
+            >
+              <Settings className="h-5 w-5" />
+            </Link>
+          </div>
+        </header>
+
+        {/* LED state + controls */}
+        <section className="glass-strong rounded-3xl p-6 sm:p-8">
+          <div className="grid gap-6 md:grid-cols-[auto_1fr] md:items-center">
+            {/* Bulb visual */}
+            <div className="flex flex-col items-center gap-3">
+              <div
+                className={`relative flex h-32 w-32 items-center justify-center rounded-full transition-all duration-500 ${
+                  led ? "glow-ring" : ""
+                }`}
+              >
+                <div
+                  className={`absolute inset-0 rounded-full blur-2xl transition-opacity duration-500 ${
+                    led ? "bg-black/10 opacity-80" : "opacity-0"
+                  }`}
+                />
+                <div
+                  className={`glass relative flex h-24 w-24 items-center justify-center rounded-full transition-colors ${
+                    led ? "bg-black/5" : ""
+                  }`}
+                >
+                  <Lightbulb
+                    className={`h-12 w-12 transition-colors ${led ? "text-black" : "text-black/30"}`}
+                    fill={led ? "currentColor" : "none"}
+                  />
+                </div>
+              </div>
+              <div className="text-center">
+                <p className="text-xs uppercase tracking-widest text-black/50">LED State</p>
+                <p className="text-lg font-medium text-black">{led ? "On" : "Off"}</p>
+              </div>
+            </div>
+
+            {/* Buttons + status */}
+            <div className="space-y-4">
+              <div className="flex items-center justify-end gap-2 text-xs">
+                <span
+                  className={`h-2 w-2 rounded-full ${
+                    connected ? "bg-black shadow-[0_0_8px_currentColor]" : "bg-black/30"
+                  }`}
+                />
+                <Wifi className="h-3.5 w-3.5 text-black/60" />
+                <span className="text-black/70">
+                  {connected ? "connected to MQTT" : "connecting…"}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-2 gap-3">
+                <button
+                  onClick={() => toggle("on")}
+                  disabled={led}
+                  className="group relative overflow-hidden rounded-2xl bg-black py-5 text-white font-medium transition-all hover:scale-[1.02] active:scale-[0.99] disabled:opacity-50 disabled:hover:scale-100"
+                >
+                  <span className="relative z-10 flex items-center justify-center gap-2">
+                    <Power className="h-4 w-4" />
+                    Turn on
+                  </span>
+                </button>
+                <button
+                  onClick={() => toggle("off")}
+                  disabled={!led}
+                  className="glass rounded-2xl py-5 font-medium text-black hover:bg-black/5 transition disabled:opacity-40"
+                >
+                  <span className="flex items-center justify-center gap-2">
+                    <PowerOff className="h-4 w-4" />
+                    Turn off
+                  </span>
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        {/* Log */}
+        <section className="glass-strong rounded-3xl p-6 sm:p-8">
+          <div className="mb-4 flex items-center justify-between">
+            <div className="flex items-center gap-2">
+              <Activity className="h-4 w-4 text-black/70" />
+              <h2 className="text-sm font-medium uppercase tracking-widest text-black/70">
+                Activity log
+              </h2>
+            </div>
+            {logs.length > 0 && (
+              <button
+                onClick={() => {
+                  store.clearLogs();
+                  setLogs([]);
+                }}
+                className="text-xs text-black/50 hover:text-black transition"
+              >
+                Clear
+              </button>
+            )}
+          </div>
+
+          {logs.length === 0 ? (
+            <div className="py-12 text-center text-sm text-black/50">
+              No activity yet. Toggle the light to see events here.
+            </div>
+          ) : (
+            <ul className="divide-y divide-black/10">
+              {logs.map((l) => (
+                <li key={l.id} className="flex items-center justify-between py-3">
+                  <div className="flex items-center gap-3">
+                    <span
+                      className={`flex h-8 w-8 items-center justify-center rounded-lg ${
+                        l.action === "on" ? "bg-black/10 text-black" : "bg-black/5 text-black/60"
+                      }`}
+                    >
+                      {l.action === "on" ? (
+                        <Power className="h-4 w-4" />
+                      ) : (
+                        <PowerOff className="h-4 w-4" />
+                      )}
+                    </span>
+                    <div>
+                      <p className="text-sm text-black">
+                        Light turned <span className="font-medium">{l.action}</span>
+                      </p>
+                      <p className="text-xs text-black/50">
+                        {new Date(l.ts).toLocaleString()} · {l.source}
+                      </p>
+                    </div>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      </div>
+    </main>
+  );
+}
