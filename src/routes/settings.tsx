@@ -6,9 +6,9 @@ import { ArrowLeft, Plus, Trash2, Clock, KeyRound, Check, AlertCircle } from "lu
 
 const SCHEDULE_TOPIC = "home/led/schedule";
 
-const MQTT_URL = import.meta.env.VITE_MQTT_URL
-const MQTT_USERNAME = import.meta.env.VITE_MQTT_USERNAME
-const MQTT_PASSWORD = import.meta.env.VITE_MQTT_PASSWORD
+const MQTT_URL = import.meta.env.VITE_MQTT_URL;
+const MQTT_USERNAME = import.meta.env.VITE_MQTT_USERNAME;
+const MQTT_PASSWORD = import.meta.env.VITE_MQTT_PASSWORD;
 const clientId = "WebClient_" + Math.random().toString(16).substr(2, 8);
 
 export const Route = createFileRoute("/settings")({
@@ -66,23 +66,23 @@ function Settings() {
   }, [navigate]);
 
   // Helper function to send individual schedule or updated schedules list over MQTT
- function publishSchedule(timeStr: string, action: "on" | "off") {
-  if (!clientRef.current) return;
+  function publishSchedule(timeStr: string, action: "on" | "off") {
+    if (!clientRef.current) return;
 
-  const [hour, minute] = timeStr.split(":").map((num) => parseInt(num, 10));
+    const [hour, minute] = timeStr.split(":").map((num) => parseInt(num, 10));
 
-  const payload = {
-    action,
-    hour,
-    minute,
-    onHour: action === "on" ? hour : -1,
-    onMinute: action === "on" ? minute : -1,
-    offHour: action === "off" ? hour : -1,
-    offMinute: action === "off" ? minute : -1,
-  };
+    const payload = {
+      action,
+      hour,
+      minute,
+      onHour: action === "on" ? hour : -1,
+      onMinute: action === "on" ? minute : -1,
+      offHour: action === "off" ? hour : -1,
+      offMinute: action === "off" ? minute : -1,
+    };
 
-  clientRef.current.publish(SCHEDULE_TOPIC, JSON.stringify(payload));
-}
+    clientRef.current.publish(SCHEDULE_TOPIC, JSON.stringify(payload));
+  }
 
   function addSchedule() {
     setScheduleErr(null);
@@ -175,20 +175,20 @@ function Settings() {
   if (!ready) return <div className="bg-aurora min-h-screen" />;
 
   return (
-    <main className="bg-aurora relative min-h-screen px-4 py-8 overflow-hidden text-black">
+    <main className="bg-aurora relative min-h-screen px-4 py-8 overflow-hidden text-white">
       <div className="relative mx-auto max-w-4xl space-y-6">
         <header className="flex items-center justify-between">
           <div className="flex items-center gap-3">
             <Link
               to="/dashboard"
-              className="glass flex h-10 w-10 items-center justify-center rounded-xl hover:bg-black/5 transition text-black"
+              className="glass flex h-10 w-10 items-center justify-center rounded-xl hover:bg-white/10 transition text-white"
               aria-label="Back"
             >
-              <ArrowLeft className="h-5 w-5" />
+              <ArrowLeft className="h-5 w-5 text-white" />
             </Link>
             <div>
-              <h1 className="text-xl font-semibold tracking-tight text-black">Settings</h1>
-              <p className="text-xs text-black/60">Schedules & account</p>
+              <h1 className="text-xl font-semibold tracking-tight text-white">Settings</h1>
+              <p className="text-xs text-white/60">Schedules & account</p>
             </div>
           </div>
         </header>
@@ -196,8 +196,8 @@ function Settings() {
         {/* Schedules */}
         <section className="glass-strong rounded-3xl p-6 sm:p-8">
           <div className="mb-5 flex items-center gap-2">
-            <Clock className="h-4 w-4 text-black/70" />
-            <h2 className="text-sm font-medium uppercase tracking-widest text-black/70">
+            <Clock className="h-4 w-4 text-white/70" />
+            <h2 className="text-sm font-medium uppercase tracking-widest text-white/70">
               Light on/off schedule
             </h2>
           </div>
@@ -211,7 +211,7 @@ function Settings() {
                 setNewTime(e.target.value);
                 setScheduleErr(null);
               }}
-              className="bg-transparent rounded-lg px-3 py-2 text-black outline-none border border-black/10 focus:border-black/40 transition [color-scheme:light]"
+              className="bg-transparent rounded-lg px-3 py-2 text-white outline-none border border-white/20 focus:border-white/50 transition [color-scheme:dark]"
             />
             <div className="glass flex rounded-lg p-1">
               {(["on", "off"] as const).map((a) => (
@@ -221,8 +221,10 @@ function Settings() {
                     setNewAction(a);
                     setScheduleErr(null);
                   }}
-                  className={`px-3 py-1.5 text-sm rounded-md transition capitalize ${
-                    newAction === a ? "bg-black text-white" : "text-black/70 hover:text-black"
+                  className={`px-3 py-1.5 text-sm rounded-md transition capitalize flex items-center justify-center ${
+                    newAction === a
+                      ? "bg-white text-black font-semibold"
+                      : "text-white/70 hover:text-white"
                   }`}
                 >
                   Turn {a}
@@ -231,44 +233,44 @@ function Settings() {
             </div>
             <button
               onClick={addSchedule}
-              className="ml-auto flex items-center gap-2 rounded-lg bg-black text-white px-4 py-2 text-sm font-medium hover:scale-[1.02] transition"
+              className="ml-auto flex items-center gap-2 rounded-lg bg-white text-black px-4 py-2 text-sm font-medium hover:scale-[1.02] transition"
             >
-              <Plus className="h-4 w-4" />
+              <Plus className="h-4 w-4 text-black" />
               Add
             </button>
           </div>
 
           {/* Error Message Display */}
           {scheduleErr && (
-            <div className="mb-4 flex items-center gap-2 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
-              <AlertCircle className="h-4 w-4 flex-shrink-0" />
+            <div className="mb-4 flex items-center gap-2 text-sm text-red-300 bg-red-950/40 border border-red-500/30 rounded-xl px-4 py-3">
+              <AlertCircle className="h-4 w-4 text-red-400 flex-shrink-0" />
               <span>{scheduleErr}</span>
             </div>
           )}
 
           {schedules.length === 0 ? (
-            <div className="py-8 text-center text-sm text-black/50">
+            <div className="py-8 text-center text-sm text-white/50">
               No schedules yet. Add one above.
             </div>
           ) : (
-            <ul className="divide-y divide-black/10">
+            <ul className="divide-y divide-white/10">
               {schedules.map((s) => (
                 <li key={s.id} className="flex items-center gap-3 py-3">
                   <button
                     onClick={() => toggleSchedule(s.id)}
                     className={`relative h-6 w-11 rounded-full transition ${
-                      s.enabled ? "bg-black" : "bg-black/20"
+                      s.enabled ? "bg-white" : "bg-white/20"
                     }`}
                     aria-label="Toggle schedule"
                   >
                     <span
                       className={`absolute top-0.5 h-5 w-5 rounded-full transition-all ${
-                        s.enabled ? "left-[22px] bg-white" : "left-0.5 bg-black"
+                        s.enabled ? "left-[22px] bg-black" : "left-0.5 bg-white"
                       }`}
                     />
                   </button>
                   <div className="flex-1">
-                    <p className={`text-sm ${s.enabled ? "text-black" : "text-black/40"}`}>
+                    <p className={`text-sm ${s.enabled ? "text-white" : "text-white/40"}`}>
                       Scheduled to turn{" "}
                       <span className="font-medium">{s.action}</span> at{" "}
                       <span className="font-medium">{formatTime(s.time)}</span>
@@ -276,10 +278,10 @@ function Settings() {
                   </div>
                   <button
                     onClick={() => removeSchedule(s.id)}
-                    className="text-black/40 hover:text-black transition p-2"
+                    className="text-white/40 hover:text-white transition p-2"
                     aria-label="Delete schedule"
                   >
-                    <Trash2 className="h-4 w-4" />
+                    <Trash2 className="h-4 w-4 text-white/40 hover:text-white" />
                   </button>
                 </li>
               ))}
@@ -290,43 +292,43 @@ function Settings() {
         {/* Credentials */}
         <section className="glass-strong rounded-3xl p-6 sm:p-8">
           <div className="mb-5 flex items-center gap-2">
-            <KeyRound className="h-4 w-4 text-black/70" />
-            <h2 className="text-sm font-medium uppercase tracking-widest text-black/70">
+            <KeyRound className="h-4 w-4 text-white/70" />
+            <h2 className="text-sm font-medium uppercase tracking-widest text-white/70">
               Password editor
             </h2>
           </div>
 
           <form onSubmit={saveCreds} className="grid gap-4 sm:grid-cols-2">
             <div className="space-y-1.5 sm:col-span-2">
-              <label className="text-xs text-black/60">Username</label>
+              <label className="text-xs text-white/60">Username</label>
               <input
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                className="glass w-full rounded-xl px-4 py-3 text-black bg-transparent outline-none focus:glow-ring transition"
+                className="glass w-full rounded-xl px-4 py-3 text-white bg-transparent outline-none focus:glow-ring transition"
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs text-black/60">New password</label>
+              <label className="text-xs text-white/60">New password</label>
               <input
                 type="password"
                 value={password}
                 onChange={(e) => setPassword(e.target.value)}
-                className="glass w-full rounded-xl px-4 py-3 text-black bg-transparent outline-none focus:glow-ring transition"
+                className="glass w-full rounded-xl px-4 py-3 text-white bg-transparent outline-none focus:glow-ring transition"
               />
             </div>
             <div className="space-y-1.5">
-              <label className="text-xs text-black/60">Confirm password</label>
+              <label className="text-xs text-white/60">Confirm password</label>
               <input
                 type="password"
                 value={confirm}
                 onChange={(e) => setConfirm(e.target.value)}
-                className="glass w-full rounded-xl px-4 py-3 text-black bg-transparent outline-none focus:glow-ring transition"
+                className="glass w-full rounded-xl px-4 py-3 text-white bg-transparent outline-none focus:glow-ring transition"
               />
             </div>
 
             {err && (
-              <p className="sm:col-span-2 text-sm text-black bg-black/5 border border-black/10 rounded-lg px-3 py-2">
+              <p className="sm:col-span-2 text-sm text-white bg-white/10 border border-white/20 rounded-lg px-3 py-2">
                 {err}
               </p>
             )}
@@ -334,13 +336,13 @@ function Settings() {
             <div className="sm:col-span-2 flex items-center gap-3">
               <button
                 type="submit"
-                className="rounded-xl bg-black text-white font-medium px-5 py-2.5 hover:scale-[1.02] active:scale-[0.99] transition"
+                className="rounded-xl bg-white text-black font-medium px-5 py-2.5 hover:scale-[1.02] active:scale-[0.99] transition"
               >
                 Save changes
               </button>
               {saved && (
-                <span className="flex items-center gap-1.5 text-sm text-black/80">
-                  <Check className="h-4 w-4" />
+                <span className="flex items-center gap-1.5 text-sm text-white/80">
+                  <Check className="h-4 w-4 text-white/80" />
                   Saved
                 </span>
               )}

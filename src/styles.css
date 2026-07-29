@@ -37,73 +37,85 @@
 
 :root {
   --radius: 1rem;
-  /* Pure white-on-midnight palette */
-  --background: oklch(100% 0.00011 271.152);
-  --foreground: oklch(98% 0 0);
-  --card: oklch(100% 0 0 / 6%);
-  --card-foreground: oklch(98% 0 0);
-  --popover: oklch(20% 0 0);
-  --popover-foreground: oklch(98% 0 0);
-  --primary: oklch(100% 0 0);
-  --primary-foreground: oklch(0.14 0 0);
-  --secondary: oklch(1 0 0 / 8%);
-  --secondary-foreground: oklch(0.98 0 0);
-  --muted: oklch(1 0 0 / 5%);
-  --muted-foreground: oklch(0.78 0 0);
-  --accent: oklch(1 0 0 / 12%);
-  --accent-foreground: oklch(0.98 0 0);
-  --destructive: oklch(1 0 0);
-  --destructive-foreground: oklch(0.14 0 0);
-  --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 10%);
-  --ring: oklch(1 0 0 / 40%);
-  --glow: oklch(1 0 0);
+  /* Dark background with brighter, vibrant electric blue accents */
+  --background: oklch(20.952% 0.08203 267.344);
+  --foreground: oklch(100% 0 0);
+  --card: oklch(22% 0.01 260 / 60%);
+  --card-foreground: oklch(100% 0 0);
+  --popover: oklch(18% 0.01 260);
+  --popover-foreground: oklch(100% 0 0);
+  --primary: oklch(72% 0.31 250);
+  --primary-foreground: oklch(100% 0 0);
+  --secondary: oklch(30% 0.04 260 / 50%);
+  --secondary-foreground: oklch(100% 0 0);
+  --muted: oklch(25% 0.02 260 / 40%);
+  --muted-foreground: oklch(90% 0 0);
+  --accent: oklch(72% 0.31 250 / 20%);
+  --accent-foreground: oklch(100% 0 0);
+  --destructive: oklch(65% 0.22 25);
+  --destructive-foreground: oklch(100% 0 0);
+  --border: oklch(100% 0 0 / 12%);
+  --input: oklch(100% 0 0 / 15%);
+  --ring: oklch(72% 0.31 250 / 60%);
+  --glow: oklch(72% 0.31 250);
 }
 
-/* Ambient blurred white gradient page background */
+/* Keyframes for smooth ambient glowing background movement */
+@keyframes aurora-glow {
+  0%, 100% {
+    background-position: 0% 0%, 100% 0%, 50% 100%;
+  }
+  50% {
+    background-position: 100% 50%, 0% 100%, 0% 0%;
+  }
+}
+
+/* Animating glowing background with lighter electric blue gradients */
 @utility bg-aurora {
   background-color: var(--background);
   background-image:
-    radial-gradient(60rem 40rem at 10% -10%, oklch(1 0 0 / 0.18), transparent 60%),
-    radial-gradient(50rem 40rem at 110% 10%, oklch(1 0 0 / 0.14), transparent 60%),
-    radial-gradient(40rem 30rem at 50% 120%, oklch(1 0 0 / 0.12), transparent 60%);
+    radial-gradient(60rem 40rem at 10% -10%, oklch(65% 0.28 250 / 0.40), transparent 60%),
+    radial-gradient(50rem 40rem at 110% 10%, oklch(50% 0.25 255 / 0.35), transparent 60%),
+    radial-gradient(40rem 30rem at 50% 120%, oklch(72% 0.31 245 / 0.30), transparent 60%);
+  background-size: 150% 150%;
   background-attachment: fixed;
+  animation: aurora-glow 14s ease-in-out infinite alternate;
 }
 
-/* Translucent standard glass */
+/* Translucent dark grey glass */
 @utility glass {
-  background: color-mix(in oklab, white 82%, black);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  transform: translateZ(0);
-  border: 1px solid color-mix(in oklab, white 18%, transparent);
-  box-shadow:
-    0 1px 0 0 color-mix(in oklab, white 20%, transparent) inset,
-    0 20px 60px -20px oklch(0 0 0 / 0.6);
-}
-
-/* NEW: Completely opaque glass (no backdrop bleed-through) */
-@utility glass-opaque {
-  background-color: var(--background);
-  border: 1px solid color-mix(in oklab, white 18%, transparent);
-  box-shadow:
-    0 1px 0 0 color-mix(in oklab, white 20%, transparent) inset,
-    0 20px 60px -20px oklch(0 0 0 / 0.6);
-}
-
-@utility glass-strong {
-  background: color-mix(in oklab, black 22%, transparent);
+  background: color-mix(in oklab, oklch(20% 0.01 260) 65%, transparent);
   backdrop-filter: blur(16px);
   -webkit-backdrop-filter: blur(16px);
   transform: translateZ(0);
-  border: 1px solid color-mix(in oklab, white 28%, transparent);
+  border: 1px solid color-mix(in oklab, white 15%, transparent);
   box-shadow:
-    0 1px 0 0 color-mix(in oklab, white 28%, transparent) inset,
-    0 30px 80px -20px oklch(0 0 0 / 0.7);
+    0 1px 0 0 color-mix(in oklab, white 18%, transparent) inset,
+    0 20px 60px -20px oklch(0 0 0 / 0.8);
+}
+
+/* Dark grey opaque glass */
+@utility glass-opaque {
+  background-color: oklch(20% 0.01 260);
+  border: 1px solid color-mix(in oklab, white 15%, transparent);
+  box-shadow:
+    0 1px 0 0 color-mix(in oklab, white 18%, transparent) inset,
+    0 20px 60px -20px oklch(0 0 0 / 0.8);
+}
+
+@utility glass-strong {
+  background: color-mix(in oklab, oklch(15% 0.01 260) 80%, transparent);
+  backdrop-filter: blur(20px);
+  -webkit-backdrop-filter: blur(20px);
+  transform: translateZ(0);
+  border: 1px solid color-mix(in oklab, oklch(72% 0.31 250) 35%, transparent);
+  box-shadow:
+    0 1px 0 0 color-mix(in oklab, white 25%, transparent) inset,
+    0 30px 80px -20px oklch(0 0 0 / 0.9);
 }
 
 @utility text-gradient {
-  background: linear-gradient(135deg, oklch(0.65 0 0 / 0.56), oklch(0.2 0 0));
+  background: linear-gradient(135deg, oklch(100% 0 0), oklch(72% 0.31 250));
   -webkit-background-clip: text;
   background-clip: text;
   color: transparent;
@@ -111,9 +123,9 @@
 
 @utility glow-ring {
   box-shadow:
-    0 0 0 1px color-mix(in oklab, white 30%, transparent),
-    0 0 40px 0 color-mix(in oklab, white 25%, transparent),
-    0 0 80px 0 color-mix(in oklab, white 15%, transparent);
+    0 0 0 1px color-mix(in oklab, oklch(72% 0.31 250) 60%, transparent),
+    0 0 40px 0 color-mix(in oklab, oklch(72% 0.31 250) 40%, transparent),
+    0 0 80px 0 color-mix(in oklab, oklch(72% 0.31 250) 25%, transparent);
 }
 
 @layer base {
@@ -126,13 +138,14 @@
   }
 
   body {
-    background-color: oklch(0 0 0);
-    color: oklch(0 0 0);
+    background-color: var(--background);
+    color: oklch(100% 0 0);
     min-height: 100vh;
   }
 
   h1, h2, h3, h4 {
     font-family: var(--font-display);
     letter-spacing: -0.02em;
+    color: oklch(100% 0 0);
   }
 }
