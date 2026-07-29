@@ -9,6 +9,11 @@ const CONTROL_TOPIC = "home/led/control";
 const STATUS_TOPIC = "home/led/status";
 const LOG_TOPIC = "home/led/log";
 
+const MQTT_URL = import.meta.env.VITE_MQTT_URL
+const MQTT_USERNAME = import.meta.env.VITE_MQTT_USERNAME
+const MQTT_PASSWORD = import.meta.env.VITE_MQTT_PASSWORD
+const clientId = "WebClient_" + Math.random().toString(16).substr(2, 8);
+
 export const Route = createFileRoute("/dashboard")({
   head: () => ({
     meta: [
@@ -42,7 +47,14 @@ function Dashboard() {
     setLogs(store.getLogs());
     setReady(true);
 
-    const client = mqtt.connect("wss://mqtt-dashboard.com:8884/mqtt");
+    const client = mqtt.connect(MQTT_URL, {
+      username: MQTT_USERNAME,
+      password: MQTT_PASSWORD,
+      clientId: clientId,
+      clean: true,
+      connectTimeout: 4000,
+      reconnectPeriod: 1000,
+    });
     clientRef.current = client;
 
     client.on("connect", () => {
