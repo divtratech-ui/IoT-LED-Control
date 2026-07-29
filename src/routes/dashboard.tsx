@@ -1,7 +1,13 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import mqtt, { type MqttClient } from "mqtt";
 import { store, type LogEntry } from "@/lib/iot-store";
 import { Settings, Power, PowerOff, Lightbulb, Wifi, LogOut, Activity } from "lucide-react";
+
+// Topic definitions matching your HTML script
+const CONTROL_TOPIC = "home/led/control";
+const STATUS_TOPIC = "home/led/status";
+const LOG_TOPIC = "home/led/log";
 
 export const Route = createFileRoute("/dashboard")({
   head: () => ({
@@ -20,26 +26,64 @@ function Dashboard() {
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [connected, setConnected] = useState(false);
 
+  // Store MQTT client reference across renders
+  const clientRef = useRef<MqttClient | null>(null);
+
+  // 1. Add state for raw status text
+  const [statusText, setStatusText] = useState<string>("Waiting for status…");
+
   useEffect(() => {
     if (!store.isAuthed()) {
       navigate({ to: "/" });
       return;
     }
+
     setLed(store.getLed());
     setLogs(store.getLogs());
     setReady(true);
-    // fake MQTT connect
-    const t = setTimeout(() => setConnected(true), 600);
-    return () => clearTimeout(t);
+
+    const client = mqtt.connect("wss://mqtt-dashboard.com:8884/mqtt");
+    clientRef.current = client;
+
+    client.on("connect", () => {
+      setConnected(true);
+      client.subscribe(STATUS_TOPIC, (err) => {
+        if (err) console.error("Subscription error:", err);
+      });
+      client.subscribe(LOG_TOPIC);
+    });
+
+    client.on("offline", () => setConnected(false));
+    client.on("close", () => setConnected(false));
+
+    client.on("message", (topic, message) => {
+      const msg = message.toString().trim();
+
+      if (topic === STATUS_TOPIC) {
+        const isOn = msg.toUpperCase() === "ON" || msg === "1";
+        setLed(isOn);
+        store.setLed(isOn);
+      }
+
+      if (topic === LOG_TOPIC) {
+        const action = msg.toLowerCase().includes("off") ? "off" : "on";
+
+        // Add entry using the exact message string sent by the ESP32
+        store.addLog(action, msg);
+        setLogs(store.getLogs());
+      }
+    });
+
+    return () => {
+      client.end();
+    };
   }, [navigate]);
 
-  function toggle(action: "on" | "off") {
-    const next = action === "on";
-    if (next === led) return;
-    store.setLed(next);
-    store.addLog(action, "manual");
-    setLed(next);
-    setLogs(store.getLogs());
+  // Publish command to MQTT broker
+  function sendCommand(cmd: "ON" | "OFF") {
+    if (clientRef.current) {
+      clientRef.current.publish(CONTROL_TOPIC, cmd);
+    }
   }
 
   function signOut() {
@@ -87,19 +131,16 @@ function Dashboard() {
             {/* Bulb visual */}
             <div className="flex flex-col items-center gap-3">
               <div
-                className={`relative flex h-32 w-32 items-center justify-center rounded-full transition-all duration-500 ${
-                  led ? "glow-ring" : ""
-                }`}
+                className={`relative flex h-32 w-32 items-center justify-center rounded-full transition-all duration-500 ${led ? "glow-ring" : ""
+                  }`}
               >
                 <div
-                  className={`absolute inset-0 rounded-full blur-2xl transition-opacity duration-500 ${
-                    led ? "bg-black/10 opacity-80" : "opacity-0"
-                  }`}
+                  className={`absolute inset-0 rounded-full blur-2xl transition-opacity duration-500 ${led ? "bg-black/10 opacity-80" : "opacity-0"
+                    }`}
                 />
                 <div
-                  className={`glass relative flex h-24 w-24 items-center justify-center rounded-full transition-colors ${
-                    led ? "bg-black/5" : ""
-                  }`}
+                  className={`glass relative flex h-24 w-24 items-center justify-center rounded-full transition-colors ${led ? "bg-black/5" : ""
+                    }`}
                 >
                   <Lightbulb
                     className={`h-12 w-12 transition-colors ${led ? "text-black" : "text-black/30"}`}
@@ -117,9 +158,8 @@ function Dashboard() {
             <div className="space-y-4">
               <div className="flex items-center justify-end gap-2 text-xs">
                 <span
-                  className={`h-2 w-2 rounded-full ${
-                    connected ? "bg-black shadow-[0_0_8px_currentColor]" : "bg-black/30"
-                  }`}
+                  className={`h-2 w-2 rounded-full ${connected ? "bg-black shadow-[0_0_8px_currentColor]" : "bg-black/30"
+                    }`}
                 />
                 <Wifi className="h-3.5 w-3.5 text-black/60" />
                 <span className="text-black/70">
@@ -129,8 +169,8 @@ function Dashboard() {
 
               <div className="grid grid-cols-2 gap-3">
                 <button
-                  onClick={() => toggle("on")}
-                  disabled={led}
+                  onClick={() => sendCommand("ON")}
+                  disabled={led || !connected}
                   className="group relative overflow-hidden rounded-2xl bg-black py-5 text-white font-medium transition-all hover:scale-[1.02] active:scale-[0.99] disabled:opacity-50 disabled:hover:scale-100"
                 >
                   <span className="relative z-10 flex items-center justify-center gap-2">
@@ -139,8 +179,8 @@ function Dashboard() {
                   </span>
                 </button>
                 <button
-                  onClick={() => toggle("off")}
-                  disabled={!led}
+                  onClick={() => sendCommand("OFF")}
+                  disabled={!led || !connected}
                   className="glass rounded-2xl py-5 font-medium text-black hover:bg-black/5 transition disabled:opacity-40"
                 >
                   <span className="flex items-center justify-center gap-2">
@@ -185,9 +225,8 @@ function Dashboard() {
                 <li key={l.id} className="flex items-center justify-between py-3">
                   <div className="flex items-center gap-3">
                     <span
-                      className={`flex h-8 w-8 items-center justify-center rounded-lg ${
-                        l.action === "on" ? "bg-black/10 text-black" : "bg-black/5 text-black/60"
-                      }`}
+                      className={`flex h-8 w-8 items-center justify-center rounded-lg ${l.action === "on" ? "bg-black/10 text-black" : "bg-black/5 text-black/60"
+                        }`}
                     >
                       {l.action === "on" ? (
                         <Power className="h-4 w-4" />

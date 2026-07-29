@@ -1,7 +1,10 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
+import mqtt, { type MqttClient } from "mqtt";
 import { store, type Schedule } from "@/lib/iot-store";
-import { ArrowLeft, Plus, Trash2, Clock, KeyRound, Check } from "lucide-react";
+import { ArrowLeft, Plus, Trash2, Clock, KeyRound, Check, AlertCircle } from "lucide-react";
+
+const SCHEDULE_TOPIC = "home/led/schedule";
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -17,14 +20,17 @@ function Settings() {
   const navigate = useNavigate();
   const [ready, setReady] = useState(false);
   const [schedules, setSchedules] = useState<Schedule[]>([]);
-  const [newTime, setNewTime] = useState("07:30");
+  const [newTime, setNewTime] = useState("16:30");
   const [newAction, setNewAction] = useState<"on" | "off">("on");
+  const [scheduleErr, setScheduleErr] = useState<string | null>(null);
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [confirm, setConfirm] = useState("");
   const [saved, setSaved] = useState(false);
   const [err, setErr] = useState<string | null>(null);
+
+  const clientRef = useRef<MqttClient | null>(null);
 
   useEffect(() => {
     if (!store.isAuthed()) {
@@ -37,18 +43,91 @@ function Settings() {
     setPassword(c.password);
     setConfirm(c.password);
     setReady(true);
+
+    // Initialize MQTT connection for sending schedules
+    const client = mqtt.connect("wss://mqtt-dashboard.com:8884/mqtt");
+    clientRef.current = client;
+
+    return () => {
+      client.end();
+    };
   }, [navigate]);
 
+  // Helper function to send individual schedule or updated schedules list over MQTT
+ function publishSchedule(timeStr: string, action: "on" | "off") {
+  if (!clientRef.current) return;
+
+  const [hour, minute] = timeStr.split(":").map((num) => parseInt(num, 10));
+
+  const payload = {
+    action,
+    hour,
+    minute,
+    onHour: action === "on" ? hour : -1,
+    onMinute: action === "on" ? minute : -1,
+    offHour: action === "off" ? hour : -1,
+    offMinute: action === "off" ? minute : -1,
+  };
+
+  clientRef.current.publish(SCHEDULE_TOPIC, JSON.stringify(payload));
+}
+
   function addSchedule() {
-    const next: Schedule = {
+    setScheduleErr(null);
+
+    if (!newTime) {
+      setScheduleErr("Please select a valid time.");
+      return;
+    }
+
+    // Rule 1: Check for duplicate time schedules
+    const existsDuplicateTime = schedules.some((s) => s.time === newTime);
+    if (existsDuplicateTime) {
+      setScheduleErr(`A schedule for ${formatTime(newTime)} already exists.`);
+      return;
+    }
+
+    // Combine current list with new entry and sort chronologically by time
+    const potentialNext: Schedule = {
       id: crypto.randomUUID(),
       time: newTime,
       action: newAction,
       enabled: true,
     };
-    const list = [...schedules, next].sort((a, b) => a.time.localeCompare(b.time));
-    setSchedules(list);
-    store.setSchedules(list);
+
+    const sortedList = [...schedules, potentialNext].sort((a, b) =>
+      a.time.localeCompare(b.time)
+    );
+
+    // Rule 2: Prevent consecutive duplicate command actions (e.g., ON after ON without an OFF)
+    const index = sortedList.findIndex((s) => s.id === potentialNext.id);
+    const previousSchedule = sortedList[index - 1];
+    const nextSchedule = sortedList[index + 1];
+
+    if (previousSchedule && previousSchedule.action === newAction) {
+      setScheduleErr(
+        `Cannot add another "${newAction.toUpperCase()}" schedule at ${formatTime(
+          newTime
+        )}. The previous schedule at ${formatTime(previousSchedule.time)} is already "${previousSchedule.action.toUpperCase()}".`
+      );
+      return;
+    }
+
+    if (nextSchedule && nextSchedule.action === newAction) {
+      setScheduleErr(
+        `Cannot add "${newAction.toUpperCase()}" schedule at ${formatTime(
+          newTime
+        )}. The following schedule at ${formatTime(nextSchedule.time)} is also "${nextSchedule.action.toUpperCase()}".`
+      );
+      return;
+    }
+
+    // Validation passed: update state & store, then publish over MQTT
+    setSchedules(sortedList);
+    store.setSchedules(sortedList);
+
+    // Publish MQTT message matching your logic
+    publishSchedule(newTime, newAction);
   }
 
   function removeSchedule(id: string) {
@@ -116,14 +195,20 @@ function Settings() {
             <input
               type="time"
               value={newTime}
-              onChange={(e) => setNewTime(e.target.value)}
+              onChange={(e) => {
+                setNewTime(e.target.value);
+                setScheduleErr(null);
+              }}
               className="bg-transparent rounded-lg px-3 py-2 text-black outline-none border border-black/10 focus:border-black/40 transition [color-scheme:light]"
             />
             <div className="glass flex rounded-lg p-1">
               {(["on", "off"] as const).map((a) => (
                 <button
                   key={a}
-                  onClick={() => setNewAction(a)}
+                  onClick={() => {
+                    setNewAction(a);
+                    setScheduleErr(null);
+                  }}
                   className={`px-3 py-1.5 text-sm rounded-md transition capitalize ${
                     newAction === a ? "bg-black text-white" : "text-black/70 hover:text-black"
                   }`}
@@ -140,6 +225,14 @@ function Settings() {
               Add
             </button>
           </div>
+
+          {/* Error Message Display */}
+          {scheduleErr && (
+            <div className="mb-4 flex items-center gap-2 text-sm text-red-700 bg-red-50 border border-red-200 rounded-xl px-4 py-3">
+              <AlertCircle className="h-4 w-4 flex-shrink-0" />
+              <span>{scheduleErr}</span>
+            </div>
+          )}
 
           {schedules.length === 0 ? (
             <div className="py-8 text-center text-sm text-black/50">
