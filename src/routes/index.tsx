@@ -49,7 +49,7 @@ if (!mounted) return <div className="bg-aurora min-h-screen" />;
           <div className="glass-strong glow-ring mb-5 flex h-16 w-16 items-center justify-center rounded-2xl">
             <Lightbulb className="h-8 w-8 text-white" />
           </div>
-          <h1 className="text-gradient text-3xl font-semibold">Lumen IoT</h1>
+          <h1 className="text-gradient text-3xl font-semibold">IoT LED CONTROL</h1>
           <p className="mt-1 text-sm text-black/60">Sign in to control your lights</p>
         </div>
 
