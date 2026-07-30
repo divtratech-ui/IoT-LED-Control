@@ -84,6 +84,23 @@ function Settings() {
     clientRef.current.publish(SCHEDULE_TOPIC, JSON.stringify(payload));
   }
 
+  function syncSchedulesToESP32(updatedList: Schedule[]) {
+    if (!clientRef.current) return;
+
+    // 1. Tell ESP32 to clear its schedule array in memory
+    clientRef.current.publish(
+      SCHEDULE_TOPIC,
+      JSON.stringify({ type: "clear" })
+    );
+
+    // 2. Re-send only the enabled schedules
+    updatedList.forEach((s) => {
+      if (s.enabled) {
+        publishSchedule(s.time, s.action);
+      }
+    });
+  }
+
   function addSchedule() {
     setScheduleErr(null);
 
@@ -146,12 +163,14 @@ function Settings() {
     const list = schedules.filter((s) => s.id !== id);
     setSchedules(list);
     store.setSchedules(list);
+    syncSchedulesToESP32(list);
   }
 
   function toggleSchedule(id: string) {
     const list = schedules.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s));
     setSchedules(list);
     store.setSchedules(list);
+    syncSchedulesToESP32(list);
   }
 
   function saveCreds(e: React.FormEvent) {
@@ -221,11 +240,10 @@ function Settings() {
                     setNewAction(a);
                     setScheduleErr(null);
                   }}
-                  className={`px-3 py-1.5 text-sm rounded-md transition capitalize flex items-center justify-center ${
-                    newAction === a
+                  className={`px-3 py-1.5 text-sm rounded-md transition capitalize flex items-center justify-center ${newAction === a
                       ? "bg-white text-black font-semibold"
                       : "text-white/70 hover:text-white"
-                  }`}
+                    }`}
                 >
                   Turn {a}
                 </button>
@@ -258,15 +276,13 @@ function Settings() {
                 <li key={s.id} className="flex items-center gap-3 py-3">
                   <button
                     onClick={() => toggleSchedule(s.id)}
-                    className={`relative h-6 w-11 rounded-full transition ${
-                      s.enabled ? "bg-white" : "bg-white/20"
-                    }`}
+                    className={`relative h-6 w-11 rounded-full transition ${s.enabled ? "bg-white" : "bg-white/20"
+                      }`}
                     aria-label="Toggle schedule"
                   >
                     <span
-                      className={`absolute top-0.5 h-5 w-5 rounded-full transition-all ${
-                        s.enabled ? "left-[22px] bg-black" : "left-0.5 bg-white"
-                      }`}
+                      className={`absolute top-0.5 h-5 w-5 rounded-full transition-all ${s.enabled ? "left-[22px] bg-black" : "left-0.5 bg-white"
+                        }`}
                     />
                   </button>
                   <div className="flex-1">
