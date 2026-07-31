@@ -1,10 +1,17 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState, useRef } from "react";
 import mqtt, { type MqttClient } from "mqtt";
-import { store, type LogEntry } from "@/lib/iot-store";
+import { createClient } from "@supabase/supabase-js";
+import { store } from "@/lib/iot-store";
 import { Settings, Power, PowerOff, Lightbulb, Wifi, LogOut, Activity } from "lucide-react";
 
-// Topic definitions matching your HTML script
+interface DbLogEntry {
+  id: number;
+  action: string;
+  message: string;
+  created_at: string;
+}
+
 const CONTROL_TOPIC = "home/led/control";
 const STATUS_TOPIC = "home/led/status";
 const LOG_TOPIC = "home/led/log";
@@ -28,14 +35,38 @@ function Dashboard() {
   const navigate = useNavigate();
   const [ready, setReady] = useState(false);
   const [led, setLed] = useState(false);
-  const [logs, setLogs] = useState<LogEntry[]>([]);
+  const [logs, setLogs] = useState<DbLogEntry[]>([]);
   const [connected, setConnected] = useState(false);
 
-  // Store MQTT client reference across renders
   const clientRef = useRef<MqttClient | null>(null);
 
-  // 1. Add state for raw status text
-  const [statusText, setStatusText] = useState<string>("Waiting for status…");
+  // Helper to safely fetch Supabase logs without crashing the app
+  const fetchSupabaseLogs = async () => {
+    const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+    const supabaseAnonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+
+    if (!supabaseUrl || !supabaseAnonKey) {
+      console.warn("VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY is not defined in .env");
+      return;
+    }
+
+    try {
+      const supabase = createClient(supabaseUrl, supabaseAnonKey);
+      const { data, error } = await supabase
+        .from("activity_logs")
+        .select("*")
+        .order("created_at", { ascending: false })
+        .limit(50);
+
+      if (error) {
+        console.error("Supabase query error:", error.message);
+      } else if (data) {
+        setLogs(data);
+      }
+    } catch (err) {
+      console.error("Failed to connect to Supabase:", err);
+    }
+  };
 
   useEffect(() => {
     if (!store.isAuthed()) {
@@ -44,54 +75,56 @@ function Dashboard() {
     }
 
     setLed(store.getLed());
-    setLogs(store.getLogs());
     setReady(true);
 
-    const client = mqtt.connect(MQTT_URL, {
-      username: MQTT_USERNAME,
-      password: MQTT_PASSWORD,
-      clientId: clientId,
-      clean: true,
-      connectTimeout: 4000,
-      reconnectPeriod: 1000,
-    });
-    clientRef.current = client;
+    // Load logs safely
+    fetchSupabaseLogs();
 
-    client.on("connect", () => {
-      setConnected(true);
-      client.subscribe(STATUS_TOPIC, (err) => {
-        if (err) console.error("Subscription error:", err);
+    // Setup MQTT Client if URL exists
+    if (MQTT_URL) {
+      const client = mqtt.connect(MQTT_URL, {
+        username: MQTT_USERNAME,
+        password: MQTT_PASSWORD,
+        clientId: clientId,
+        clean: true,
+        connectTimeout: 4000,
+        reconnectPeriod: 1000,
       });
-      client.subscribe(LOG_TOPIC);
-    });
+      clientRef.current = client;
 
-    client.on("offline", () => setConnected(false));
-    client.on("close", () => setConnected(false));
+      client.on("connect", () => {
+        setConnected(true);
+        client.subscribe(STATUS_TOPIC);
+        client.subscribe(LOG_TOPIC);
+      });
 
-    client.on("message", (topic, message) => {
-      const msg = message.toString().trim();
+      client.on("offline", () => setConnected(false));
+      client.on("close", () => setConnected(false));
 
-      if (topic === STATUS_TOPIC) {
-        const isOn = msg.toUpperCase() === "ON" || msg === "1";
-        setLed(isOn);
-        store.setLed(isOn);
-      }
+      client.on("message", (topic, message) => {
+        const msg = message.toString().trim();
 
-      if (topic === LOG_TOPIC) {
-        const action = msg.toLowerCase().includes("off") ? "off" : "on";
+        if (topic === STATUS_TOPIC) {
+          const isOn = msg.toUpperCase() === "ON" || msg === "1";
+          setLed(isOn);
+          store.setLed(isOn);
+        }
 
-        // Add entry using the exact message string sent by the ESP32
-        store.addLog(action, msg);
-        setLogs(store.getLogs());
-      }
-    });
+        if (topic === LOG_TOPIC) {
+          setTimeout(() => {
+            fetchSupabaseLogs();
+          }, 800);
+        }
+      });
+    }
 
     return () => {
-      client.end();
+      if (clientRef.current) {
+        clientRef.current.end();
+      }
     };
   }, [navigate]);
 
-  // Publish command to MQTT broker
   function sendCommand(cmd: "ON" | "OFF") {
     if (clientRef.current) {
       clientRef.current.publish(CONTROL_TOPIC, cmd);
@@ -211,7 +244,7 @@ function Dashboard() {
           </div>
         </section>
 
-        {/* Log */}
+        {/* Supabase Activity Log Section */}
         <section className="glass-strong rounded-3xl p-6 sm:p-8">
           <div className="mb-4 flex items-center justify-between">
             <div className="flex items-center gap-2">
@@ -220,22 +253,17 @@ function Dashboard() {
                 Activity log
               </h2>
             </div>
-            {logs.length > 0 && (
-              <button
-                onClick={() => {
-                  store.clearLogs();
-                  setLogs([]);
-                }}
-                className="text-xs text-white/50 hover:text-white transition"
-              >
-                Clear
-              </button>
-            )}
+            <button
+              onClick={fetchSupabaseLogs}
+              className="text-xs text-white/50 hover:text-white transition"
+            >
+              Refresh
+            </button>
           </div>
 
           {logs.length === 0 ? (
             <div className="py-12 text-center text-sm text-white/50">
-              No activity yet. Toggle the light to see events here.
+              No activity logged in Supabase yet.
             </div>
           ) : (
             <ul className="divide-y divide-white/10">
@@ -256,11 +284,9 @@ function Dashboard() {
                       )}
                     </span>
                     <div>
-                      <p className="text-sm text-white">
-                        Light turned <span className="font-medium">{l.action}</span>
-                      </p>
+                      <p className="text-sm text-white">{l.message}</p>
                       <p className="text-xs text-white/50">
-                        {new Date(l.ts).toLocaleString()} · {l.source}
+                        {new Date(l.created_at).toLocaleString()}
                       </p>
                     </div>
                   </div>
