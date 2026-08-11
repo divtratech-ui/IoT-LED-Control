@@ -1,6 +1,7 @@
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState, useRef } from "react";
 import mqtt, { type MqttClient } from "mqtt";
+import { createClient } from "@supabase/supabase-js";
 import { store, type Schedule } from "@/lib/iot-store";
 import { ArrowLeft, Plus, Trash2, Clock, KeyRound, Check, AlertCircle } from "lucide-react";
 
@@ -9,7 +10,7 @@ const SCHEDULE_TOPIC = "home/led/schedule";
 const MQTT_URL = import.meta.env.VITE_MQTT_URL;
 const MQTT_USERNAME = import.meta.env.VITE_MQTT_USERNAME;
 const MQTT_PASSWORD = import.meta.env.VITE_MQTT_PASSWORD;
-const clientId = "WebClient_" + Math.random().toString(16).substr(2, 8);
+const clientId = "WebClient_" + Math.random().toString(16).substring(2, 8);
 
 export const Route = createFileRoute("/settings")({
   head: () => ({
@@ -20,6 +21,14 @@ export const Route = createFileRoute("/settings")({
   }),
   component: Settings,
 });
+
+// Safe helper function for Supabase instance
+function getSupabaseClient() {
+  const url = import.meta.env.VITE_SUPABASE_URL;
+  const key = import.meta.env.VITE_SUPABASE_ANON_KEY;
+  if (!url || !key) return null;
+  return createClient(url, key);
+}
 
 function Settings() {
   const navigate = useNavigate();
@@ -37,35 +46,62 @@ function Settings() {
 
   const clientRef = useRef<MqttClient | null>(null);
 
+  // 1. Fetch schedules from Supabase
+  async function fetchSchedulesFromSupabase() {
+    const supabase = getSupabaseClient();
+    if (!supabase) return;
+
+    try {
+      const { data, error } = await supabase
+        .from("schedules")
+        .select("*")
+        .order("time", { ascending: true });
+
+      if (error) {
+        console.error("Failed to fetch schedules from Supabase:", error.message);
+      } else if (data) {
+        setSchedules(data);
+      }
+    } catch (e) {
+      console.error("Error connecting to Supabase:", e);
+    }
+  }
+
   useEffect(() => {
     if (!store.isAuthed()) {
       navigate({ to: "/" });
       return;
     }
-    setSchedules(store.getSchedules());
+
     const c = store.getCreds();
     setUsername(c.username);
     setPassword(c.password);
     setConfirm(c.password);
     setReady(true);
 
-    // Initialize MQTT connection for sending schedules
-    const client = mqtt.connect(MQTT_URL, {
-      username: MQTT_USERNAME,
-      password: MQTT_PASSWORD,
-      clientId: clientId,
-      clean: true,
-      connectTimeout: 4000,
-      reconnectPeriod: 1000,
-    });
-    clientRef.current = client;
+    // Initial load from backend
+    fetchSchedulesFromSupabase();
+
+    // Initialize MQTT connection
+    if (MQTT_URL) {
+      const client = mqtt.connect(MQTT_URL, {
+        username: MQTT_USERNAME,
+        password: MQTT_PASSWORD,
+        clientId: clientId,
+        clean: true,
+        connectTimeout: 4000,
+        reconnectPeriod: 1000,
+      });
+      clientRef.current = client;
+    }
 
     return () => {
-      client.end();
+      if (clientRef.current) {
+        clientRef.current.end();
+      }
     };
   }, [navigate]);
 
-  // Helper function to send individual schedule or updated schedules list over MQTT
   function publishSchedule(timeStr: string, action: "on" | "off") {
     if (!clientRef.current) return;
 
@@ -87,13 +123,11 @@ function Settings() {
   function syncSchedulesToESP32(updatedList: Schedule[]) {
     if (!clientRef.current) return;
 
-    // 1. Tell ESP32 to clear its schedule array in memory
     clientRef.current.publish(
       SCHEDULE_TOPIC,
       JSON.stringify({ type: "clear" })
     );
 
-    // 2. Re-send only the enabled schedules
     updatedList.forEach((s) => {
       if (s.enabled) {
         publishSchedule(s.time, s.action);
@@ -101,7 +135,7 @@ function Settings() {
     });
   }
 
-  function addSchedule() {
+  async function addSchedule() {
     setScheduleErr(null);
 
     if (!newTime) {
@@ -109,27 +143,24 @@ function Settings() {
       return;
     }
 
-    // Rule 1: Check for duplicate time schedules
     const existsDuplicateTime = schedules.some((s) => s.time === newTime);
     if (existsDuplicateTime) {
       setScheduleErr(`A schedule for ${formatTime(newTime)} already exists.`);
       return;
     }
 
-    // Combine current list with new entry and sort chronologically by time
-    const potentialNext: Schedule = {
-      id: crypto.randomUUID(),
+    const potentialNext: Omit<Schedule, "id"> = {
       time: newTime,
       action: newAction,
       enabled: true,
     };
 
-    const sortedList = [...schedules, potentialNext].sort((a, b) =>
+    const tempId = crypto.randomUUID();
+    const sortedList = [...schedules, { ...potentialNext, id: tempId }].sort((a, b) =>
       a.time.localeCompare(b.time)
     );
 
-    // Rule 2: Prevent consecutive duplicate command actions (e.g., ON after ON without an OFF)
-    const index = sortedList.findIndex((s) => s.id === potentialNext.id);
+    const index = sortedList.findIndex((s) => s.time === newTime);
     const previousSchedule = sortedList[index - 1];
     const nextSchedule = sortedList[index + 1];
 
@@ -151,26 +182,54 @@ function Settings() {
       return;
     }
 
-    // Validation passed: update state & store, then publish over MQTT
-    setSchedules(sortedList);
-    store.setSchedules(sortedList);
+    // Save to Supabase
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      const { error } = await supabase
+        .from("schedules")
+        .insert([potentialNext]);
 
-    // Publish MQTT message matching your logic
+      if (error) {
+        setScheduleErr("Failed to save schedule to database.");
+        return;
+      }
+    }
+
+    // Re-fetch clean state & notify ESP32
+    await fetchSchedulesFromSupabase();
     publishSchedule(newTime, newAction);
   }
 
-  function removeSchedule(id: string) {
-    const list = schedules.filter((s) => s.id !== id);
-    setSchedules(list);
-    store.setSchedules(list);
-    syncSchedulesToESP32(list);
+  async function removeSchedule(id: string) {
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      await supabase.from("schedules").delete().eq("id", id);
+    }
+
+    const updatedList = schedules.filter((s) => s.id !== id);
+    setSchedules(updatedList);
+    syncSchedulesToESP32(updatedList);
   }
 
-  function toggleSchedule(id: string) {
-    const list = schedules.map((s) => (s.id === id ? { ...s, enabled: !s.enabled } : s));
-    setSchedules(list);
-    store.setSchedules(list);
-    syncSchedulesToESP32(list);
+  async function toggleSchedule(id: string) {
+    const target = schedules.find((s) => s.id === id);
+    if (!target) return;
+
+    const newStatus = !target.enabled;
+
+    const supabase = getSupabaseClient();
+    if (supabase) {
+      await supabase
+        .from("schedules")
+        .update({ enabled: newStatus })
+        .eq("id", id);
+    }
+
+    const updatedList = schedules.map((s) =>
+      s.id === id ? { ...s, enabled: newStatus } : s
+    );
+    setSchedules(updatedList);
+    syncSchedulesToESP32(updatedList);
   }
 
   function saveCreds(e: React.FormEvent) {
