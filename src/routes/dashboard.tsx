@@ -43,7 +43,7 @@ function Dashboard() {
   // Helper to safely fetch Supabase logs without crashing the app
   const fetchSupabaseLogs = async () => {
     const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
-    const supabaseAnonKey = import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY;
+    const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
 
     if (!supabaseUrl || !supabaseAnonKey) {
       console.warn("VITE_SUPABASE_URL or VITE_SUPABASE_PUBLISHABLE_KEY is not defined in .env");
@@ -176,24 +176,20 @@ function Dashboard() {
             {/* Bulb visual */}
             <div className="flex flex-col items-center gap-3">
               <div
-                className={`relative flex h-32 w-32 items-center justify-center rounded-full transition-all duration-500 ${
-                  led ? "glow-ring" : ""
-                }`}
+                className={`relative flex h-32 w-32 items-center justify-center rounded-full transition-all duration-500 ${led ? "glow-ring" : ""
+                  }`}
               >
                 <div
-                  className={`absolute inset-0 rounded-full blur-2xl transition-opacity duration-500 ${
-                    led ? "bg-white/10 opacity-80" : "opacity-0"
-                  }`}
+                  className={`absolute inset-0 rounded-full blur-2xl transition-opacity duration-500 ${led ? "bg-white/10 opacity-80" : "opacity-0"
+                    }`}
                 />
                 <div
-                  className={`glass relative flex h-24 w-24 items-center justify-center rounded-full transition-colors ${
-                    led ? "bg-white/10" : ""
-                  }`}
+                  className={`glass relative flex h-24 w-24 items-center justify-center rounded-full transition-colors ${led ? "bg-white/10" : ""
+                    }`}
                 >
                   <Lightbulb
-                    className={`h-12 w-12 transition-colors ${
-                      led ? "text-white" : "text-white/30"
-                    }`}
+                    className={`h-12 w-12 transition-colors ${led ? "text-white" : "text-white/30"
+                      }`}
                     fill={led ? "currentColor" : "none"}
                   />
                 </div>
@@ -208,9 +204,8 @@ function Dashboard() {
             <div className="space-y-4">
               <div className="flex items-center justify-end gap-2 text-xs">
                 <span
-                  className={`h-2 w-2 rounded-full ${
-                    connected ? "bg-[#78ff6e] shadow-[0_0_8px_rgb(41_255_54)]" : "bg-[#78ff6e]/30"
-                  }`}
+                  className={`h-2 w-2 rounded-full ${connected ? "bg-[#78ff6e] shadow-[0_0_8px_rgb(41_255_54)]" : "bg-[#78ff6e]/30"
+                    }`}
                 />
                 <Wifi className="h-3.5 w-3.5 text-white/60" />
                 <span className="text-white/70">
@@ -271,11 +266,10 @@ function Dashboard() {
                 <li key={l.id} className="flex items-center justify-between py-3">
                   <div className="flex items-center gap-3">
                     <span
-                      className={`flex h-8 w-8 items-center justify-center rounded-lg ${
-                        l.action === "on"
+                      className={`flex h-8 w-8 items-center justify-center rounded-lg ${l.action === "on"
                           ? "bg-white/20 text-white"
                           : "bg-white/10 text-white/60"
-                      }`}
+                        }`}
                     >
                       {l.action === "on" ? (
                         <Power className="h-4 w-4 text-white" />
