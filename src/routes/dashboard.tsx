@@ -258,7 +258,7 @@ function Dashboard() {
 
           {logs.length === 0 ? (
             <div className="py-12 text-center text-sm text-white/50">
-              No activity logged in Supabase yet.
+              No activity logged in yet.
             </div>
           ) : (
             <ul className="divide-y divide-white/10">
@@ -267,8 +267,8 @@ function Dashboard() {
                   <div className="flex items-center gap-3">
                     <span
                       className={`flex h-8 w-8 items-center justify-center rounded-lg ${l.action === "on"
-                          ? "bg-white/20 text-white"
-                          : "bg-white/10 text-white/60"
+                        ? "bg-white/20 text-white"
+                        : "bg-white/10 text-white/60"
                         }`}
                     >
                       {l.action === "on" ? (
